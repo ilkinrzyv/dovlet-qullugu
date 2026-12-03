@@ -112,18 +112,15 @@ function serve(port) {
   await page.waitForSelector('.iq.chk');
   out.chkKept = await page.locator('.iq.chk.solved').count();
 
-  // ---- Claude without a key: the button opens the same place in the claude.ai version, which answers there ----
-  await page.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(String(u)); return null; }; });
-  await page.click('.claudebox [data-ai]');
-  await page.locator('.iq.chk').nth(2).locator('[data-ai]').click();
-  await page.waitForFunction(() => window.__opened.length === 2);
-  out.handoff = await page.evaluate(() => window.__opened);
+  // ---- Claude without a key: hidden everywhere (no buttons, no Müəllim tab; old links open safely) ----
+  out.noKey = { boxes: await page.$$eval('.ai-box', els => els.length), claudebox: await page.$$eval('.claudebox', els => els.length),
+    tabs: await page.$$eval('.tab span', els => els.map(e => e.textContent)) };
+  await page.locator('.iq.chk').nth(2).locator('.opt[data-oi="0"]').click();
+  out.noKeyWrongMsg = (await page.locator('.iq.chk').nth(2).locator('.iqmsg.bad').textContent()).trim();
   await go('muellim');
-  await page.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(String(u)); return null; }; });
-  await page.fill('#tq', 'Sillogizm nədir?');
-  await page.click('[data-act="chat-send"]');
-  await page.waitForFunction(() => window.__opened.length === 1);
-  out.chatHandoff = await page.evaluate(() => window.__opened[0]);
+  out.noKeyTeacher = { tq: await page.$$eval('#tq', els => els.length), tab: await page.$eval('.tab[aria-current="true"] span', el => el.textContent) };
+  await go('ai-sec-c3s1');
+  out.noKeyLink = { hash: await page.evaluate(() => location.hash), boxes: await page.$$eval('.ai-box', els => els.length) };
 
   // ---- Claude with the reader's own API key: the answer streams in place ----
   const apiCalls = [];
@@ -485,13 +482,11 @@ function serve(port) {
   eq('baResult', { pts: 11, max: 11, pct: 100, n: 9 });
   eq('gridAnswered', 9);
   eq('passChips', 4);
-  eq('quizClaude', 1);
+  eq('quizClaude', 0);
   eq('iq', ['ex', 'chk', 'chk', 'ex', 'chk']);
   eq('exRight', 'B'); eq('exSolution', 2);
   eq('chkWrong', 1); eq('chkShowBtn', 1); eq('chkNoSolution', 0); eq('chkSolved', 'Düzdür'); eq('chkOpen', 1);
   eq('chkSaved', ['c3s1k1', 'c3s1k2']); eq('chkKept', 2);
-  eq('handoff', [ART + '#ai-sec-c3s1', ART + '#ai-hint-c3s1k4']);
-  eq('chatHandoff', ART + '#ai-chat');
   eq('keySaved', 'sk-ant-test-key-123');
   eq('inlineAnswer', 'Cavab 1: fərqlərə bax.');
   eq('hintCall', { model: 'claude-sonnet-5-5', hint: true, question: true });
@@ -499,11 +494,15 @@ function serve(port) {
   eq('modelChoice', 'claude-haiku-5-5'); eq('sectionPrompt', true);
   eq('saved', { calls: 0, text: true, meta: true }); eq('savedAgain', 1); eq('promptCache', { oneOff: true, chat: 'ephemeral' });
   eq('teacherTab', 'Müəllim');
+  eq('noKey', { boxes: 0, claudebox: 0, tabs: ['Kitab', 'Testlər', 'Statistika', 'Ayarlar'] });
+  eq('noKeyWrongMsg', 'Səhvdir — yenidən cəhd et.');
+  eq('noKeyTeacher', { tq: 0, tab: 'Kitab' });
+  eq('noKeyLink', { hash: '#c3s1', boxes: 0 });
   eq('teacherPlain', { subjects: 0, topics: 0, starters: 6 });
   eq('chat', { first: true, roles: 'user,assistant,user', last: 'Bir misal ver', starters: 0 });
   eq('adviceCtx', true);
   eq('oldLink', { tab: 'Müəllim', kept: 2 });
-  eq('bbMissClaude', 5); eq('examNoClaude', 0);
+  eq('bbMissClaude', 0); eq('examNoClaude', 0);
   eq('statLink', 2);
   eq('statTop', ['76%', '9', '100%', '2']);
   eq('statSubj', ['qan 67% · orta', 'men 100% · yaxşı', 'az 100% · yaxşı', 'inf 100% · yaxşı']);

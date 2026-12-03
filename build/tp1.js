@@ -211,17 +211,17 @@ function serve(port) {
       await Promise.all([p.waitForEvent('load'), leave()]);
       await ready();
       r.testKept = (await version()) === VERSION + '-n2' && /^Sual 2 \//.test(await p.$eval('.qhead .kicker', el => el.textContent)) ? 1 : 0;
-      // text being typed holds the reload until “Yenilə”
-      await p.evaluate(() => { location.hash = '#muellim'; });
-      await p.waitForSelector('#tq');
-      await p.fill('#tq', 'Yarımçıq sual');
+      // text being typed holds the reload until “Yenilə” (an API key half typed; Claude itself is hidden without a key)
+      await p.evaluate(() => { location.hash = '#ayarlar'; });
+      await p.waitForSelector('#aikey');
+      await p.fill('#aikey', 'sk-ant-yarimciq');
       NEXT = '-n3';
       await p.clock.fastForward(90000);
       await resume();
       await p.waitForSelector('#pwa-bar .pb-go', { timeout: 30000 });
       await leave();
       await p.waitForTimeout(1500);
-      r.busyHolds = (await version()) === VERSION + '-n2' && (await p.evaluate(() => location.hash)) === '#muellim' ? 1 : 0;
+      r.busyHolds = (await version()) === VERSION + '-n2' && (await p.evaluate(() => location.hash)) === '#ayarlar' ? 1 : 0;
       await resume();
       await Promise.all([p.waitForEvent('load'), p.click('#pwa-bar .pb-go')]);
       await ready();

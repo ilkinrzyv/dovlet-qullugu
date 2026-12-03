@@ -153,6 +153,9 @@ const AI = {
     })();
   },
   here() { return PWA ? PWA.hasKey() : !!this.fn; },
+  // the offline app shows Claude only with the reader's own key: the claude.ai version is tied to the owner's account,
+  // so the old handoff did not work on other phones (owner's call, 2026-12-03). The claude.ai page keeps it.
+  on() { return PWA ? PWA.hasKey() : true; },
   opts() { return S.aiModel && S.aiModel !== 'auto' ? { model: S.aiModel } : {}; }
 };
 function aiErr(e) {
@@ -263,7 +266,7 @@ function aiTask(act, ref, x) {
   if (act === 'mus') return { label: 'Müsahibə simulyatoru', make: pInterview };
   return null;
 }
-const aiBox = (act, ref, label, x) =>
+const aiBox = (act, ref, label, x) => !AI.on() ? '' :
   `<div class="ai-box" data-act="${act}" data-ref="${esc(ref)}"${x ? ` data-x="${esc(JSON.stringify(x))}"` : ''}>
     <button type="button" class="btn sm claude" data-ai>${icon('chat')} <span>${esc(label)}</span></button><div class="ai-out" hidden></div></div>`;
 document.addEventListener('click', e => {
@@ -466,7 +469,7 @@ function topbar(kicker, name, back, extra, sub, o) {
   if (sub) row.innerHTML = sub; else if (row) row.remove();
 }
 function tabbar() {
-  $('#tabbar').innerHTML = `<div class="wrap">${TABS.map(([id, label, ic]) =>
+  $('#tabbar').innerHTML = `<div class="wrap">${TABS.filter(([id]) => id !== 'muellim' || AI.on()).map(([id, label, ic]) =>
     `<a class="tab" href="#${id}" aria-current="${tab === id}" aria-label="${label}">${icon(ic)}<span>${label}</span></a>`).join('')}</div>`;
   document.body.classList.toggle('focus', focus);
 }
@@ -513,7 +516,7 @@ document.addEventListener('click', e => {
 function route() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'home';
   const ai = /^ai-(sec|hint|iq|q|topic|adv|chat|mus)(?:-([\w.]+))?$/.exec(h);
-  if (ai) { PENDING = { act: ai[1], ref: ai[2] || '' }; location.replace('#' + aiTarget(ai[1], ai[2] || '')); return; }
+  if (ai) { if (AI.on()) PENDING = { act: ai[1], ref: ai[2] || '' }; location.replace('#' + aiTarget(ai[1], ai[2] || '')); return; }
   clearInterval(examTimer); examTimer = null;
   const sec = ANCH[h] ? ANCH[h].s : secById[h] ? h : null;
   const back = RET && h === RET.h ? RET : null;
@@ -538,7 +541,7 @@ function route() {
   else if (h === 'imtahan-netice') { tab = 'testler'; vExamResult(); }
   else if (h.startsWith('imtahan-') && SUBJ[h.slice(8)]) { tab = 'testler'; vExam(h.slice(8)); }
   else if (h === 'statistika') { tab = 'statistika'; vStats(); }
-  else if (h === 'muellim' || h.startsWith('muellim-')) { tab = 'muellim'; vTeacher(h.slice(8)); }
+  else if ((h === 'muellim' || h.startsWith('muellim-')) && AI.on()) { tab = 'muellim'; vTeacher(h.slice(8)); }
   else if (h === 'axtar' || h.startsWith('axtar=')) { tab = 'home'; vSearch(h.slice(6)); }
   else if (h === 'ayarlar') { tab = 'ayarlar'; vSettings(); }
   else { tab = 'home'; vHome(); }
@@ -640,7 +643,7 @@ function vChapter(id) {
       <span class="sic">${icon('checklist')}</span><span><b>Fəsil testi</b><span class="muted">${q.length} sual${best ? ` · ən yaxşı nəticə ${best.best}%` : ''}${runNote(id)}</span></span>${icon('arrow')}</a>` : ''}
     ${deck.length ? `<a class="card quizcta cardcta" href="#kartlar-${id}"><span class="sic">${icon('cards')}</span>
       <span><b>Maddə kartları</b><span class="muted">${deck.length} kart · öyrənilib ${deck.filter(x => S.cards[x.id] === 1).length}</span></span>${icon('arrow')}</a>` : ''}
-    ${c.kind === 'chapter' && !SICON[c.subj] ? simCard() : ''}
+    ${c.kind === 'chapter' && !SICON[c.subj] && AI.on() ? simCard() : ''}
     <div class="list block">${visSections(c).map(s => `<a class="secrow${S.read[s.id] ? ' done' : ''}" href="#${s.id}">
       <span class="tick">${S.read[s.id] ? icon('check') : ''}</span>
       <span class="sect"><b>${esc((s.num ? s.num + '. ' : '') + s.title)}</b><span class="muted">${meta(s)} ${onlyFor(s)}</span></span>
@@ -676,7 +679,7 @@ function vSection(id, anchor, resume) {
     <article class="prose${law ? ' law' : ''}">${s.html}</article>
     ${nq ? `<a class="card quizcta endq" href="#test-s-${id}"><span class="sic">${icon('checklist')}</span>
       <span><b>Oxudun? Özünü yoxla</b><span class="muted">Bu bölmə üzrə ${nq} sual${best ? ` · ən yaxşı nəticə ${best.best}%` : ''}</span></span>${icon('arrow')}</a>` : ''}
-    ${c.kind === 'chapter' ? `<div class="card claudebox"><span class="muted small">Aydın olmayan yer var? Virtual müəllim izah etsin.</span>${aiBox('sec', s.id, 'Claude-dan izah istə')}</div>` : ''}
+    ${c.kind === 'chapter' && AI.on() ? `<div class="card claudebox"><span class="muted small">Aydın olmayan yer var? Virtual müəllim izah etsin.</span>${aiBox('sec', s.id, 'Claude-dan izah istə')}</div>` : ''}
     <nav class="prevnext">${nav(prev, 'prev')}${nav(next, 'next')}</nav>
     <div class="fabspace"></div>
     </div>
@@ -934,8 +937,10 @@ function inlineQ(box, s, c, q, i) {
   const draw = () => {
     const done = !!S.chk[id], open = done || st.show;
     box.className = 'iq chk card' + (done ? ' solved' : '');
-    cbox.dataset.act = open ? 'iq' : 'hint';
-    $('[data-ai] span', cbox).textContent = open ? 'Claude ilə həlli' : 'Claude-dan kömək';
+    if (cbox) { // no box when Claude is hidden
+      cbox.dataset.act = open ? 'iq' : 'hint';
+      $('[data-ai] span', cbox).textContent = open ? 'Claude ilə həlli' : 'Claude-dan kömək';
+    }
     const body = q.t === 'open'
       ? `${fig}<div class="row iqopen">
           <input class="oa${done ? ' right' : st.bad ? ' wrong' : ''}" type="text" autocomplete="off" aria-label="Cavab" placeholder="Cavabı yaz" value="${esc(done ? q.a[0] : st.val)}"${open ? ' disabled' : ''}>
@@ -946,7 +951,7 @@ function inlineQ(box, s, c, q, i) {
         }).join('')}</div>`;
     const msg = done ? `<p class="iqmsg ok">${icon('check')} Düzdür</p>`
       : st.show ? `<p class="iqmsg">Düz cavab: <b>${esc(q.t === 'open' ? q.a[0] : ansLabel(q, order, q.a))}</b></p>`
-      : st.tried.length || st.bad ? `<p class="iqmsg bad">${icon('x')} Səhvdir — yenidən cəhd et və ya Claude-dan ipucu al.</p>` : '';
+      : st.tried.length || st.bad ? `<p class="iqmsg bad">${icon('x')} Səhvdir — yenidən cəhd et${cbox ? ' və ya Claude-dan ipucu al' : ''}.</p>` : '';
     main.innerHTML = `<span class="kicker">Özünü yoxla</span><div class="iqq">${q.q}</div>${body}${msg}
       ${!open && (st.tried.length || st.bad) ? '<div class="row"><button type="button" class="btn sm ghost" data-act="iqshow">Cavabı göstər</button></div>' : ''}`;
     const solve = () => { S.chk[id] = Date.now(); save(); };
@@ -2057,14 +2062,13 @@ function claudeRow() {
     `<button type="button" class="btn sm${S.aiModel === v ? ' on' : ''}" role="radio" aria-checked="${S.aiModel === v}" data-aimodel="${v}">${esc(l)}</button>`).join('')}</div>
     <p class="muted small">Model: “Avtomatik” — Claude özü seçir; Opus ən güclü, Haiku ən sürətli modeldir.</p>`;
   if (!PWA) return `${models}<p class="muted small">${esc(aiMode())} İstifadə hesabının limitindən çıxılır.</p>`;
-  const has = PWA.hasKey(), art = PWA.artifactLink('');
+  const has = PWA.hasKey();
   return `${models}
-    <p class="small">${has ? `API açarı: <span class="mono">${esc(PWA.keyHint())}</span> — cavablar bu tətbiqdə yazılır.` : 'API açarı yoxdur: Claude düymələri claude.ai versiyasını açır və cavab orada başlayır.'}</p>
+    <p class="small">${has ? `API açarı: <span class="mono">${esc(PWA.keyHint())}</span> — cavablar bu tətbiqdə yazılır.` : 'Claude hazırda söndürülüb. Öz Anthropic API açarın varsa, aşağıda əlavə et: Claude düymələri və Müəllim bölməsi görünəcək.'}</p>
     <label class="sr" for="aikey">API açarı</label>
     <input id="aikey" class="oa" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…">
     <div class="row"><button type="button" class="btn sm primary" data-act="key-save">Açarı yadda saxla</button>
-      ${has ? '<button type="button" class="btn sm ghost danger" data-act="key-del">Açarı sil</button>' : ''}
-      ${art ? `<a class="btn sm ghost" href="${esc(art)}" target="_blank" rel="noopener">claude.ai versiyası</a>` : ''}</div>
+      ${has ? '<button type="button" class="btn sm ghost danger" data-act="key-del">Açarı sil</button>' : ''}</div>
     <p class="muted small">Açarı platform.claude.com → API Keys səhifəsində yarat. Açar yalnız bu cihazda saxlanılır və yalnız api.anthropic.com-a göndərilir. Xərc API hesabından çıxılır — claude.ai abunəliyindən ayrıdır.</p>`;
 }
 function bindClaude() {
@@ -2095,6 +2099,7 @@ function bindApp() {
 }
 function refreshApp() { const box = $('#set-app'); if (box) { box.innerHTML = appRow(); bindApp(); } }
 if (PWA) ['sw', 'install', 'net'].forEach(t => PWA.on(t, refreshApp));
+if (PWA) PWA.on('key', tabbar); // a key added or removed shows or hides the Müəllim tab
 
 // export/import live in the offline app only: claude.ai lets a page neither download nor keep files
 async function exportData() {

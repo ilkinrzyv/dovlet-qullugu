@@ -55,7 +55,10 @@ paths:
   Two builds of the same `app.js`: the claude.ai page (`build_page.py`, published as an artifact with capability
   `sample` + images, URL in `build/artifact.txt`) runs on the reader's own claude.ai account via
   `window.claude.use('sample')`; the offline app calls the Messages API with the reader's own key (`DQ_PWA.sample`,
-  key only in localStorage, sent only to api.anthropic.com). Without a key a button opens the claude.ai page at
+  key only in localStorage, sent only to api.anthropic.com). Since 2026-12-03 the offline app hides Claude without a
+  key (`AI.on()`: no Claude buttons, no Müəllim tab, `#muellim` and `#ai-…` open safely without it) — the claude.ai
+  page is tied to the owner's account, so the handoff failed on other phones; a key typed in Ayarlar brings it all
+  back. The handoff code below stays for the day it returns. Without a key a button used to open the claude.ai page at
   `#ai-<act>-<ref>` (act `sec|hint|iq|q|topic|adv|chat|mus` — `mus` is the mock interview: Claude on the hiring board,
   seven questions one by one, a review after each, a mark at the end; started from the teacher's empty chat and the
   interview chapters; claude.ai passes only plain anchors, no `/`), which routes

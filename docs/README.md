@@ -4,7 +4,7 @@ Bu qovluq dövlət qulluğu imtahanlarına hazırlıq kitabının **offline tət
 internetlə açandan sonra kitab, testlər və irəliləyiş **internetsiz** işləyir. Telefonda ana ekrana adi tətbiq
 kimi quraşdırılır.
 
-Versiya: `2026.11.05-2a9a62c` · cihazda tutduğu yer: təxminən 2,9 MB.
+Versiya: `2026.12.03-c9e0fb2` · cihazda tutduğu yer: təxminən 2,9 MB.
 
 ## Telefona quraşdır
 
